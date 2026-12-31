@@ -8,6 +8,7 @@
 - 書いた記事は、自動でスライドになる。テレビでの発表や印刷に使える
 
 今は**プロトタイプ**の段階です。作品はブラウザの中だけに保存され、インターネットには公開されません。
+サーバー（`backend/`）と AWS の構成（`infra/`）は土台を作っているところで、画面とはまだつながっていません。AWS にも何も置いていません。
 
 ## 動かす
 
@@ -25,12 +26,44 @@ npm run dev
 
 ## 確認する
 
+画面（`frontend/` で実行）:
+
 ```
 npm run lint
 npm run typecheck
 npm test
 npm run build
 ```
+
+サーバー（`backend/` で実行。[uv](https://docs.astral.sh/uv/) と Python 3.12 を使います）:
+
+```powershell
+uv venv --seed --python 3.12 .venv      # 最初の 1 回だけ
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\ruff check .
+.venv\Scripts\mypy
+.venv\Scripts\python -m pytest --cov -n 4
+```
+
+AWS は使わず、手元のまねもの（moto）で動きます。
+
+AWS の構成（`infra/` で実行。ここではデプロイしません）:
+
+```
+npm ci
+npm run lint
+npm run typecheck
+npm test
+```
+
+## フォルダ
+
+| 場所 | 内容 |
+|---|---|
+| `frontend/` | 子どもと親の画面 |
+| `backend/` | API（Python / FastAPI）。だれが何をできるかは `app/access.py` にまとめている |
+| `infra/` | AWS の構成（CDK） |
+| `scripts/` | Lambda のパッケージを作るスクリプト |
 
 ## 文書
 

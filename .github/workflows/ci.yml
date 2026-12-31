@@ -28,3 +28,78 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pip-audit -r requirements.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+      - run: pytest --cov -n auto
+
+  # 本番の Lambda と同じ CPU（arm64）で、パッケージが読み込めることまで確かめる
+  package:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - run: bash scripts/build-lambda.sh
+      # boto3 は Lambda の実行環境に入っているもの
+      - run: pip install --quiet boto3
+      - name: Lambda の入口を読み込む
+        working-directory: backend/.lambda_package
+        env:
+          APP_ORIGIN: https://kantan-publish.example.com
+          TABLE_NAME: kantan-publish
+          COGNITO_USER_POOL_ID: example
+          COGNITO_CLIENT_ID: example
+          COGNITO_REGION: ap-northeast-1
+          ALLOWED_SUB_PARAMETER: /kantan-publish/allowed-sub
+          HMAC_KEY_PARAMETER: /kantan-publish/hmac-key
+        run: python -c "import app.lambda_handler as m; assert callable(m.handler)"
+      - run: npm ci
+        working-directory: infra
+      - run: npx cdk synth --quiet
+        working-directory: infra
+        env:
+          DOMAIN_NAME: example.com
+          ALERT_EMAIL: alert@example.com
+
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test

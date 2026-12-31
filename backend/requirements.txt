@@ -1,0 +1,6 @@
+# -*- coding: utf-8 -*-
+# boto3 は Lambda の実行環境に含まれるので、ここには入れない（requirements-dev.txt）
+fastapi==0.170.8
+mangum==0.22.0
+# python-jose は、修正版のない脆弱性を持つ ecdsa を引き込むので使わない
+PyJWT[crypto]==2.15.1
