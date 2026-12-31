@@ -37,7 +37,7 @@ npm run build
 | 場所 | 内容 |
 |---|---|
 | [requirements.md](.kiro/specs/safe-publishing/requirements.md) | 何を作るか。守ること P1〜P5 |
-| [design.md](.kiro/specs/safe-publishing/design.md) | どう作るか。**人間の判断が必要なこと D1〜D6**、査読の仕組み、媒体の候補、費用 |
+| [design.md](.kiro/specs/safe-publishing/design.md) | どう作るか。人間が決めたこと D1〜D6、**公開を始める前に満たすこと**、査読の仕組み、媒体の候補、費用 |
 | [tasks.md](.kiro/specs/safe-publishing/tasks.md) | 進み具合と次にやること |
 | [rules.md](.kiro/steering/rules.md) | このプロジェクトで変えてはいけないこと |
 
