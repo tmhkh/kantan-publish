@@ -12,7 +12,7 @@
 | D2 | 査読で LLM に作品を渡すこと（ルール 10「PII を LLM に送らない」とぶつかる） | **条件つきで認める**。条件は「LLM に渡す前にすること」 | 「文脈から本人が分かる」は規則だけでは見つけられない。伏せられるものは伏せてから渡す |
 | D3 | 査読に使うモデル | **Claude Sonnet 5.5（日本国内の推論プロファイル）** | 「モデルの選定」参照。安い Haiku 5.5 で足りるかは評価してから決める |
 | D4 | サーバーに保存する項目（ルール 1.1） | 「保存するデータ」の表のとおり | 作品そのものは保存しないと公開できない |
-| D5 | WAF（ルール 5）と費用（ルール 6） | **CloudFront の無料プラン**を 2 つ（アプリ本体と公開ページ）使う。使えなければ「かぞくだけ」で始め、「みんな」を開けるときに WAF を足す | 通常の WAF は月 $5 以上かかる |
+| D5 | WAF（ルール 5）と費用（ルール 6） | **CloudFront の無料プラン**を 2 つ（アプリ本体と公開ページ）使う。使えなければ「かぞくだけ」で始め、「みんな」を開けるときに WAF を足す | 通常の WAF は月 $5 以上かかる。無料プランの枠は 3 つとも空いている（2026-12-31 に確認） |
 | D6 | 月の費用の上限 | **$3**。このうち AI は $2.5 で自動的に止める | 「費用」「費用の歯止め」参照。大半が LLM |
 
 ## 全体像
@@ -182,6 +182,16 @@ DynamoDB は 1 テーブル（`kantan-publish`）。キーはすべて親の `su
 - リンクは転送できるので「かぞくだけ」でも査読と承認は同じ手順にする
 - 取り下げは、S3 から消してから CloudFront のキャッシュを無効化する
 
+### ヘッダーの付け方
+
+CloudFront の無料プランでは、独自の response headers policy を使えない（Business プランから）。そのため、上のヘッダーは **CloudFront Functions**（viewer response）で付ける。
+
+- 関数と WAF は、アプリ本体と公開ページで 1 つずつ別に作る。無料プランでは、ほかの配信と共有できない
+- **オリジンが 400 以上を返したときは関数が動かない。** エラー画面は、作品もスクリプトも含まない決まった文だけにする
+- アプリ本体は、404 を `index.html` に差し替える方法を使わない。オリジンが 404 を返した扱いになり、ヘッダーが付かないため。viewer request の関数で、先に `index.html` へ書き換える
+- 関数が外れても守りが残るよう、公開ページの HTML にも同じ内容の `<meta>`（CSP と、「かぞくだけ」では `noindex`）を入れる。`frame-ancestors` と画像への `noindex` は `<meta>` では効かないので、ヘッダーが要る
+- デプロイのたびに、ページと画像を実際に開いてヘッダーがそろっていること、存在しない URL ではエラー画面が決まった文だけであることをテストする。違っていればデプロイを失敗にする
+
 ### ロボットへの対応
 
 | ドメイン | `robots.txt` | 理由 |
@@ -278,6 +288,7 @@ API の鍵を預かって自動投稿する方式は採らない。漏れたと�
 - 断られたとき、子どもの画面は入力をブラウザに残したまま、間を空けて送り直す
 - コードの発行が上限まで使われている間は、新しい PC を登録できない。登録済みの PC には影響しない
 - **残る危険**: 1 秒 2 回のアクセスが 1 か月続くと約 520 万回になり、上限の中でも API Gateway と Lambda に数ドルかかる。通知で気づき、API の制限を 0 にして止める。手順を README に書く
+- WAF の規則は無料プランで 5 個まで。IP ごとの回数制限に 1 個、残りを AWS のマネージドルール（OWASP Top 10 対応）に使う
 
 ### 気づく仕組み
 
@@ -288,7 +299,9 @@ API の鍵を預かって自動投稿する方式は採らない。漏れたと�
 
 ## 着手前に確かめること
 
-- CloudFront 無料プラン: 1 アカウント 3 つまでで、1 つの配信（distribution）に 1 つ要る。このアプリは 2 つ使うので、既存アプリの使用数を調べる。独自のヘッダーを付けられるか。無料プランの WAF で IP ごとの回数制限を使えるか
+- CloudFront 無料プラン（1 アカウント 3 つまで。1 つの配信に 1 つ要る）:
+  - 確認済み（2026-12-31）: 既存アプリの使用は 0 件で、枠は足りる。IP ごとの回数制限と CloudFront Functions は使える。独自の response headers policy は使えない（「ヘッダーの付け方」で対応）
+  - 未確認: このアカウントが申し込めるか（AWS 無料利用枠を使うアカウントは対象外）。CDK から契約まで設定できるか（CloudFormation には `AWS::PricingPlanManager::Subscription` がある）
 - 費用の数字: 東京の API Gateway の単価、AWS Budgets の料金、Rekognition の費用を `name` タグで分けられるか（分けられなければ、月 $2 の通知で見る）
 - `jp.` プロファイルの Sonnet 5.5 の推論先が国内だけであることと、データ保持の条件
 - Rekognition の文字検出は日本語が対応言語に入っていない。画像内の日本語は LLM で読む前提にしている
@@ -321,6 +334,7 @@ API の鍵を預かって自動投稿する方式は採らない。漏れたと�
 - [Bedrock の Claude Haiku 5.5](https://dev.classmethod.jp/articles/bedrock-claude-haiku-5-5/)、[Sonnet 5.5 の日本国内推論](https://dev.classmethod.jp/articles/amazon-bedrock-sonnet-5-5-japan-cris/)
 - [Rekognition の文字検出](https://docs.aws.amazon.com/ja_jp/rekognition/latest/dg/text-detection.html)
 - [CloudFront の定額プラン（無料プランの範囲・超過料金）](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html)、[定額プランの上限と対象](https://docs.aws.amazon.com/pdfs/PricingPlanManager/latest/UserGuide/pricingplanmanager-ug.pdf)
+- [CloudFront の関数が動かない場合](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-function-restrictions-all.html)
 - [API Gateway の課金対象](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-pricing.html)、[AWS Budgets の更新頻度](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.md)
 - [Bedrock のアプリ専用プロファイルと費用タグ](https://docs.aws.amazon.com/bedrock/latest/userguide/cost-mgmt-application-inference-profiles.html)、[Claude の画像のトークン数](https://platform.claude.com/docs/en/build-with-claude/vision)
 - [AI の学習用ロボットの一覧（第三者による解説）](https://robotstxt.com/ai)
