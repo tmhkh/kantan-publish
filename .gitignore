@@ -1,0 +1,33 @@
+# 秘密情報
+.env
+.env.*
+!.env.example
+
+# フロントエンド
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Lambda パッケージ・CDK
+.lambda_package/
+cdk.out/
+cdk.context.json
+
+# ログ
+*.log
+
+# 子どもの作品・写真の実物を誤って入れない
+/samples-private/
+
+# Kiro ローカル設定
+.kiro/settings/
+.claude/worktrees/
