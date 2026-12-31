@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { FamilyWord, Work } from './types';
+import { upgradeWork } from './workflow';
 
 /**
  * プロトタイプ用の保存先。このブラウザの IndexedDB だけに置き、外へは送らない。
@@ -49,7 +50,11 @@ async function write(
   action: (store: IDBObjectStore) => IDBRequest,
 ): Promise<void> {
   const db = await open();
-  await asPromise(action(db.transaction(name, 'readwrite').objectStore(name)));
+  const tx = db.transaction(name, 'readwrite');
+  const request = action(tx.objectStore(name));
+  // すぐに確定させる。待つと、ページを閉じたときに書き込みが取り消される
+  tx.commit();
+  await asPromise(request);
   // 別のタブ（子ども用と親用など）で開いている画面にも反映する
   channel?.postMessage('changed');
 }
@@ -65,37 +70,46 @@ export async function loadStore(): Promise<void> {
   const unsaved = state.works.filter((w) => pending.has(w.id));
   setState({
     loaded: true,
-    works: [...works.filter((w) => !pending.has(w.id)), ...unsaved],
+    works: [...works.filter((w) => !pending.has(w.id)).map(upgradeWork), ...unsaved],
     words,
   });
 }
 
-channel?.addEventListener('message', () => void loadStore());
+let reloading = 0;
+channel?.addEventListener('message', () => {
+  // 文字を打つたびに届くので、少し待ってまとめて読み直す
+  window.clearTimeout(reloading);
+  reloading = window.setTimeout(() => void loadStore(), 200);
+});
 
-/** 1 文字ごとに画像まで書き込まないよう、少し待ってまとめて保存する */
-const SAVE_DELAY_MS = 400;
-const pending = new Map<string, number>();
+/**
+ * 書き込みが終わっていない作品。変わったらすぐ書く。
+ * 書き込み中に変わったものは、終わってから最後の状態だけをもう一度書く。
+ * 閉じるときにまとめて書く方法は、写真のある作品で間に合わず、変更が消えたので使わない。
+ */
+const pending = new Map<string, 'writing' | 'changed'>();
 
-function flush(id: string): void {
-  window.clearTimeout(pending.get(id));
-  pending.delete(id);
+function persist(id: string): void {
   const work = findWork(id);
-  if (work) void write('works', (store) => store.put(work));
+  if (!work) return;
+  if (pending.has(id)) {
+    pending.set(id, 'changed');
+    return;
+  }
+  pending.set(id, 'writing');
+  void write('works', (store) => store.put(work)).finally(() => {
+    const changed = pending.get(id) === 'changed';
+    pending.delete(id);
+    if (changed) persist(id);
+  });
 }
-
-window.addEventListener('pagehide', () => [...pending.keys()].forEach(flush));
 
 export function saveWork(work: Work): void {
   setState({ works: [...state.works.filter((w) => w.id !== work.id), work] });
-  window.clearTimeout(pending.get(work.id));
-  pending.set(
-    work.id,
-    window.setTimeout(() => flush(work.id), SAVE_DELAY_MS),
-  );
+  persist(work.id);
 }
 
 export function deleteWork(id: string): Promise<void> {
-  window.clearTimeout(pending.get(id));
   pending.delete(id);
   setState({ works: state.works.filter((w) => w.id !== id) });
   return write('works', (store) => store.delete(id));
