@@ -36,11 +36,21 @@ export const DESTINATIONS: Destination[] = [
   {
     id: 'tv',
     icon: '📺',
-    name: 'テレビで発表会',
+    name: 'テレビで発表会（スライド）',
     stage: 1,
     publicOnly: false,
     kinds: ALL,
-    description: '全画面で 1 枚ずつめくります。発表の練習に。',
+    description: '全画面で 1 枚ずつめくります。家の中で見せるだけなら、承認の前でも使えます。',
+  },
+  {
+    id: 'slides',
+    icon: '🖼️',
+    name: 'スライドの印刷・PDF',
+    stage: 1,
+    publicOnly: false,
+    kinds: ALL,
+    description:
+      '1 枚を 1 ページにします。印刷画面で「PDF に保存」を選ぶと、学校に持って行けます。',
   },
   {
     id: 'line',
@@ -57,7 +67,7 @@ export const DESTINATIONS: Destination[] = [
     name: 'YouTube（限定公開）',
     stage: 2,
     publicOnly: false,
-    kinds: ['slides', 'paper'],
+    kinds: ALL,
     description: 'スライドを動画にします。声は合成音声、チャンネルは親のもの。',
   },
   {

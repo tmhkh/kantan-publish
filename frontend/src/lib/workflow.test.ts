@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkContent } from './privacyCheck';
+import { AUTO_LAYOUT, buildSlides, movePhoto, splitSlide } from './slides';
 import type { FamilyWord, Work } from './types';
 import {
   approvalBlockers,
@@ -15,6 +16,7 @@ import {
   returnToChild,
   runCheck,
   unpublish,
+  upgradeWork,
   withdrawRequest,
 } from './workflow';
 
@@ -206,5 +208,58 @@ describe('伏せる', () => {
     const [finding] = checkContent(work);
     if (!finding) throw new Error('指摘がない');
     expect(maskFinding(work, finding, 'x')).toBeNull();
+  });
+});
+
+describe('スライドの並び', () => {
+  const photo = (id: string) => ({ id, dataUrl: `data:${id}`, pageText: '' });
+  const pagesOf = (work: Work) =>
+    buildSlides(work).flatMap((s) => (s.kind === 'text' ? [[s.text, s.image?.id]] : []));
+
+  it('調べた後に切れ目を変えたら、調べ直しになる', async () => {
+    const checked = await check(draft({ body: 'よるに、よく うごきます。' }));
+    const slides = splitSlide(checked, 'よるに、'.length);
+    expect(editWork(checked, 'child', { slides })).toMatchObject({ status: 'draft', check: null });
+    // 画面を通さずに並びだけを差し替えても、お願いできない
+    await expect(requestApproval({ ...checked, slides })).rejects.toMatchObject({
+      code: 'changed_after_check',
+    });
+  });
+
+  it('お願いの後に写真の場所が変わっていたら、承認できない', async () => {
+    const work = draft({ body: 'いち。\nに。\nさん。', images: [photo('a')] });
+    const requested = await requestApproval(await check(work));
+    const slides = movePhoto(requested, 'a', 1) ?? AUTO_LAYOUT;
+    await expect(
+      approve({ ...requested, slides }, 'parent', approval({ confirmedImages: ['a'] }), []),
+    ).rejects.toMatchObject({ code: 'changed_after_check' });
+    const done = await approve(requested, 'parent', approval({ confirmedImages: ['a'] }), []);
+    expect(done.published?.snapshot.slides).toEqual(requested.slides);
+  });
+
+  it('言葉を直しても、写真を差し替えても、子どもが決めた並びは残る', () => {
+    const body = 'でんわは 090-0000-0000 だよ。\nあかい はな、しろい はな。\nおわり。';
+    let work = draft({ body, images: [photo('a')] });
+    work = editWork(work, 'child', { slides: splitSlide(work, body.indexOf('しろい')) });
+    work = editWork(work, 'child', { slides: movePhoto(work, 'a', 1) ?? AUTO_LAYOUT });
+    const before = pagesOf(work);
+    expect(before.map(([text]) => text)).toContain('あかい はな、');
+
+    work = editWork(work, 'parent', { body: body.replace('090-0000-0000', '（ひみつ）') });
+    work = editWork(work, 'child', { images: [photo('b')] });
+    expect(pagesOf(work).slice(1)).toEqual(
+      before.slice(1).map(([text, image]) => [text, image && 'b']),
+    );
+  });
+
+  it('スライドができる前に保存した作品は、調べ直しから始まる', async () => {
+    const requested = await requestApproval(await check(draft()));
+    const old = { ...requested, slides: undefined } as unknown as Work;
+    expect(upgradeWork(old)).toMatchObject({
+      status: 'requested',
+      check: null,
+      slides: AUTO_LAYOUT,
+    });
+    expect(upgradeWork(requested)).toBe(requested);
   });
 });

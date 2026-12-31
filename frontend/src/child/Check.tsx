@@ -8,6 +8,7 @@ import { saveWork, useStore, useWork } from '../lib/store';
 import type { Content, Finding, Work } from '../lib/types';
 import {
   editWork,
+  isEditable,
   isEmpty,
   maskFinding,
   passedFindings,
@@ -38,8 +39,7 @@ export function Check() {
   if (!loaded) return null;
   if (!work) return <Navigate to="/" replace />;
   if (asked) return <Asked />;
-  if (work.status === 'requested' || work.status === 'published')
-    return <Navigate to="/" replace />;
+  if (!isEditable(work)) return <Navigate to="/" replace />;
   const makeTop = `/make/${work.id}/${firstStep(work.kind)}`;
   if (isEmpty(work)) return <Navigate to={makeTop} replace />;
 

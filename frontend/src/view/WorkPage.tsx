@@ -4,7 +4,7 @@ import type { Content, Theme } from '../lib/types';
 /** プロトタイプの作者名。本番では親が決めたニックネームを使う */
 export const NICKNAME = 'きつね きしゃ';
 
-const SERIF = '"BIZ UDPMincho","Yu Mincho","Hiragino Mincho ProN",serif';
+export const SERIF = '"BIZ UDPMincho","Yu Mincho","Hiragino Mincho ProN",serif';
 
 const LOOK: Record<Theme, { page: SxProps; title: SxProps; band: string | null }> = {
   newspaper: {

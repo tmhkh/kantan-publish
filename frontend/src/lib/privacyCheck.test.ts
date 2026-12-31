@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkContent, checkText, normalize } from './privacyCheck';
+import { AUTO_LAYOUT } from './slides';
 import type { Content, FamilyWord, FindingKind } from './types';
 
 // 例文の人名・学校名・番号はすべて架空のもの
@@ -12,6 +13,7 @@ const content = (patch: Partial<Content>): Content => ({
   sources: '',
   images: [],
   theme: 'notebook',
+  slides: AUTO_LAYOUT,
   ...patch,
 });
 

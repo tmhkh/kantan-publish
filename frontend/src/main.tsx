@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Check } from './child/Check';
 import { Home } from './child/Home';
 import { Make } from './child/Make';
+import { Slides } from './child/Slides';
 import { loadStore } from './lib/store';
 import { Dashboard } from './parent/Dashboard';
 import { ParentArea } from './parent/ParentArea';
@@ -25,6 +26,7 @@ createRoot(root).render(
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/make/:id/:step" element={<Make />} />
+        <Route path="/slides/:id" element={<Slides />} />
         <Route path="/check/:id" element={<Check />} />
         <Route path="/page/:id" element={<PageSample />} />
         <Route path="/show/:id" element={<Show />} />

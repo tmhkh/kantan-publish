@@ -63,12 +63,26 @@ export interface CheckResult {
   childPassed: string[];
 }
 
+/**
+ * スライドの直し方。文字は持たず、本文の中の位置だけを持つ。
+ * 何も直していなければ、すべて自動で決める（lib/slides.ts）。
+ */
+export interface SlideLayout {
+  /** 子どもが「わける」を選んだ位置 */
+  splits: number[];
+  /** 自動の切れ目のうち、子どもが「くっつける」を選んだ位置 */
+  joins: number[];
+  /** 子どもが動かした写真（id）と、付ける文章の位置 */
+  photos: Record<string, number>;
+}
+
 export interface Content {
   title: string;
   body: string;
   sources: string;
   images: WorkImage[];
   theme: Theme;
+  slides: SlideLayout;
 }
 
 export interface Work extends Content {

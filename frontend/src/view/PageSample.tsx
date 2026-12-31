@@ -1,7 +1,9 @@
 import { Box, Button, Container, GlobalStyles, Typography } from '@mui/material';
 import { useEffect } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { buildSlides } from '../lib/slides';
 import { useStore, useWork } from '../lib/store';
+import { SlideStack } from './SlideView';
 import { WorkPage } from './WorkPage';
 
 /** 公開ページの見本。本番では、スクリプトを含まない静的な HTML にする */
@@ -12,6 +14,7 @@ export function PageSample() {
   const work = useWork(id);
   const navigate = useNavigate();
   const printing = params.has('print');
+  const asSlides = params.get('as') === 'slides';
   const ready = loaded && Boolean(work?.published);
 
   useEffect(() => {
@@ -23,12 +26,13 @@ export function PageSample() {
 
   if (!loaded) return null;
   if (!work?.published) return <Navigate to="/" replace />;
+  const { snapshot } = work.published;
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: '#E9EEF2', '@media print': { bgcolor: '#fff' } }}>
       <GlobalStyles
         styles={{
-          '@page': { margin: '12mm' },
-          '@media print': { '.no-print': { display: 'none' } },
+          '@page': asSlides ? { size: 'A4 landscape', margin: 0 } : { margin: '12mm' },
+          '@media print': { '.no-print': { display: 'none !important' } },
         }}
       />
       <Box
@@ -49,8 +53,24 @@ export function PageSample() {
           公開ページの見本（試作）。このブラウザの中だけで見られます。
         </Typography>
       </Box>
-      <Container maxWidth="md" sx={{ py: { xs: 2, sm: 4 }, '@media print': { p: 0 } }}>
-        <WorkPage content={work.published.snapshot} />
+      <Container
+        maxWidth="md"
+        sx={{ py: { xs: 2, sm: 4 }, '@media print': { p: 0, maxWidth: 'none' } }}
+      >
+        {/* 公開ページにスクリプトは置けないので、切り替えはただのリンクにする */}
+        <Button
+          className="no-print"
+          component={Link}
+          to={asSlides ? '?' : '?as=slides'}
+          sx={{ mb: 1.5 }}
+        >
+          {asSlides ? '📄 ふつうの ページで みる' : '🖼️ スライドで みる'}
+        </Button>
+        {asSlides ? (
+          <SlideStack content={snapshot} slides={buildSlides(snapshot)} />
+        ) : (
+          <WorkPage content={snapshot} />
+        )}
       </Container>
     </Box>
   );

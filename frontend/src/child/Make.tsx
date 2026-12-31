@@ -1,15 +1,15 @@
 import { Box, ButtonBase, Stack, Typography } from '@mui/material';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { BigButton } from '../components/BigButton';
+import { BigButton, SubButton } from '../components/BigButton';
 import { ImagePicker } from '../components/ImagePicker';
 import { KidsTextField } from '../components/KidsTextField';
 import { saveWork, useStore, useWork } from '../lib/store';
 import type { Content, Theme, Work, WorkKind } from '../lib/types';
-import { editWork } from '../lib/workflow';
+import { editWork, isEditable, isEmpty } from '../lib/workflow';
 import { INK, SUN } from '../theme';
 import { WorkPage } from '../view/WorkPage';
 import { ChildShell } from './ChildShell';
-import { type Step, STEPS } from './steps';
+import { slidesPath, type Step, STEPS } from './steps';
 
 const PHOTOS: Record<
   WorkKind,
@@ -72,8 +72,7 @@ export function Make() {
   const work = useWork(id);
   const navigate = useNavigate();
   if (!loaded) return null;
-  if (!work || work.status === 'requested' || work.status === 'published')
-    return <Navigate to="/" replace />;
+  if (!work || !isEditable(work)) return <Navigate to="/" replace />;
 
   const steps = STEPS[work.kind];
   const index = steps.findIndex((s) => s === stepParam);
@@ -181,6 +180,11 @@ export function Make() {
           >
             <WorkPage content={work} />
           </Box>
+          {!isEmpty(work) && (
+            <SubButton to={slidesPath(work)} sx={{ alignSelf: 'flex-start' }}>
+              📺 スライドで みる
+            </SubButton>
+          )}
         </Stack>
       )}
       <Stack

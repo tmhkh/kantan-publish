@@ -67,6 +67,7 @@ function Action({ destination, work }: { destination: Destination; work: Work })
   const [path, label] = {
     page: [`/page/${work.id}`, 'ページの見本を開く'],
     print: [`/page/${work.id}?print`, '印刷画面を開く'],
+    slides: [`/page/${work.id}?as=slides&print`, 'スライドの印刷画面を開く'],
     tv: [`/show/${work.id}`, '発表会を始める'],
   }[destination.id] ?? [`/page/${work.id}`, '開く'];
   return (

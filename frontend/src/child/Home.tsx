@@ -5,10 +5,10 @@ import { SubButton } from '../components/BigButton';
 import { createSample } from '../lib/sample';
 import { saveWork, useStore } from '../lib/store';
 import type { Work, WorkKind, WorkStatus } from '../lib/types';
-import { createWork, withdrawRequest } from '../lib/workflow';
+import { createWork, isEditable, isEmpty, withdrawRequest } from '../lib/workflow';
 import { INK, SUN } from '../theme';
 import { ChildShell } from './ChildShell';
-import { firstStep } from './steps';
+import { firstStep, slidesPath } from './steps';
 
 const KINDS: { kind: WorkKind; icon: string; name: string; note: string }[] = [
   { kind: 'article', icon: '✏️', name: 'きじを かく', note: 'もじと しゃしんで つくる' },
@@ -121,7 +121,7 @@ export function Home() {
 }
 
 function WorkCard({ work }: { work: Work }) {
-  const editable = work.status !== 'requested' && work.status !== 'published';
+  const editable = isEditable(work);
   return (
     <Box
       component="li"
@@ -143,20 +143,18 @@ function WorkCard({ work }: { work: Work }) {
         {editable && (
           <SubButton to={`/make/${work.id}/${firstStep(work.kind)}`}>つづきを つくる</SubButton>
         )}
+        {work.status === 'published' && <SubButton to={`/page/${work.id}`}>みる</SubButton>}
+        {!isEmpty(work) && <SubButton to={slidesPath(work)}>📺 はっぴょうかい</SubButton>}
         {work.status === 'requested' && (
           <SubButton onClick={() => saveWork(withdrawRequest(work))}>やっぱり なおす</SubButton>
         )}
         {work.status === 'published' && (
-          <>
-            <SubButton to={`/page/${work.id}`}>みる</SubButton>
-            <SubButton to={`/show/${work.id}`}>📺 はっぴょうかい</SubButton>
-            <SubButton
-              disabled={work.wantsRemoval}
-              onClick={() => saveWork({ ...work, wantsRemoval: true })}
-            >
-              {work.wantsRemoval ? 'おうちの人に つたえたよ' : 'けしてほしい'}
-            </SubButton>
-          </>
+          <SubButton
+            disabled={work.wantsRemoval}
+            onClick={() => saveWork({ ...work, wantsRemoval: true })}
+          >
+            {work.wantsRemoval ? 'おうちの人に つたえたよ' : 'けしてほしい'}
+          </SubButton>
         )}
         {editable && (
           <SubButton onClick={() => saveWork({ ...work, hidden: !work.hidden })}>

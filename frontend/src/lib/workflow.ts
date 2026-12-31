@@ -1,4 +1,5 @@
 import { checkContent } from './privacyCheck';
+import { AUTO_LAYOUT, keepLayout, keepPhotos, slideOrder } from './slides';
 import type { Audience, CheckResult, Content, FamilyWord, Finding, Work, WorkKind } from './types';
 
 /**
@@ -38,6 +39,7 @@ export function createWork(kind: WorkKind): Work {
     sources: '',
     images: [],
     theme: kind === 'article' ? 'newspaper' : 'notebook',
+    slides: AUTO_LAYOUT,
     check: null,
     message: null,
     wantsRemoval: false,
@@ -47,8 +49,8 @@ export function createWork(kind: WorkKind): Work {
 }
 
 export function contentOf(work: Content): Content {
-  const { title, body, sources, images, theme } = work;
-  return { title, body, sources, images, theme };
+  const { title, body, sources, images, theme, slides } = work;
+  return { title, body, sources, images, theme, slides };
 }
 
 export async function hashContent(content: Content): Promise<string> {
@@ -59,6 +61,8 @@ export async function hashContent(content: Content): Promise<string> {
     sources,
     theme,
     images.map((i) => [i.dataUrl, i.pageText]),
+    // スライドの並びも見せる形の一部なので、承認した後に変わったら分かるようにする
+    slideOrder(content),
   ]);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -68,13 +72,17 @@ export const isEmpty = (work: Work): boolean =>
   work.title.trim() === '' ||
   (work.kind === 'article' ? work.body.trim() === '' : work.images.length === 0);
 
+/** 子どもが中身を直せる状態か */
+export const isEditable = (work: Work): boolean =>
+  work.status !== 'requested' && work.status !== 'published';
+
 /** 中身を変える。変えたら必ず査読前に戻る */
 export function editWork(work: Work, role: Role, patch: Partial<Content>): Work {
-  if (role === 'child' && (work.status === 'requested' || work.status === 'published')) {
-    throw new WorkflowError('wrong_status');
-  }
+  if (role === 'child' && !isEditable(work)) throw new WorkflowError('wrong_status');
+  const { body = work.body, images = work.images } = patch;
   return {
     ...work,
+    slides: keepPhotos(keepLayout(work.slides, work.body, body), work.images, images),
     ...patch,
     // 親が承認画面で直したときは、お願いされた状態のまま査読だけをやり直す
     status: role === 'parent' && work.status === 'requested' ? 'requested' : 'draft',
@@ -232,4 +240,20 @@ export function maskFinding(
   if (finding.field === 'page') return null;
   const text = content[finding.field];
   return { [finding.field]: text.slice(0, finding.start) + replacement + text.slice(finding.end) };
+}
+
+/** スライドができる前に保存した作品を、今の形にそろえる。承認の照合の方法が変わったので調べ直す */
+export function upgradeWork(saved: Work): Work {
+  const old = saved as Omit<Work, 'slides'> & Partial<Pick<Work, 'slides'>>;
+  if (old.slides) return saved;
+  return {
+    ...old,
+    slides: AUTO_LAYOUT,
+    status: old.status === 'checked' ? 'draft' : old.status,
+    check: null,
+    published: old.published && {
+      ...old.published,
+      snapshot: { ...old.published.snapshot, slides: AUTO_LAYOUT },
+    },
+  };
 }

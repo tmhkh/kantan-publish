@@ -13,12 +13,15 @@ import {
   RadioGroup,
   Stack,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { FindingContext } from '../components/FindingContext';
 import { FINDING_TEXT } from '../lib/findingText';
+import { buildSlides } from '../lib/slides';
 import { saveWork, useStore, useWork } from '../lib/store';
 import type { Audience, Finding, FindingField, Work } from '../lib/types';
 import {
@@ -33,6 +36,7 @@ import {
   type WorkflowErrorCode,
 } from '../lib/workflow';
 import { ASK, STOP } from '../theme';
+import { SlideStack } from '../view/SlideView';
 import { WorkPage } from '../view/WorkPage';
 
 const BLOCKER: Record<WorkflowErrorCode, string> = {
@@ -76,6 +80,7 @@ function ReviewWork({ work }: { work: Work }) {
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const [audience, setAudience] = useState<Audience>('family');
   const [contest, setContest] = useState(false);
+  const [view, setView] = useState<'page' | 'slides'>('page');
   const [dialog, setDialog] = useState<'approve' | 'return' | null>(null);
   const [problem, setProblem] = useState<WorkflowErrorCode | null>(null);
 
@@ -123,6 +128,16 @@ function ReviewWork({ work }: { work: Work }) {
           <Typography variant="h2" sx={{ mb: 1 }}>
             見る人にはこう見えます
           </Typography>
+          <ToggleButtonGroup
+            exclusive
+            value={view}
+            onChange={(_, next: 'page' | 'slides' | null) => next && setView(next)}
+            aria-label="見せ方"
+            sx={{ mb: 1, bgcolor: '#fff' }}
+          >
+            <ToggleButton value="page">ページ</ToggleButton>
+            <ToggleButton value="slides">スライド</ToggleButton>
+          </ToggleButtonGroup>
           <Box
             sx={{
               maxHeight: { xs: 420, md: '75vh' },
@@ -133,7 +148,11 @@ function ReviewWork({ work }: { work: Work }) {
             tabIndex={0}
             aria-label="プレビュー"
           >
-            <WorkPage content={work} />
+            {view === 'page' ? (
+              <WorkPage content={work} />
+            ) : (
+              <SlideStack content={work} slides={buildSlides(work)} />
+            )}
           </Box>
         </Box>
 
